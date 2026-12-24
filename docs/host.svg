@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 330" role="img" aria-labelledby="title desc">
+  <title id="title">One Pi client, multiple installed apps</title>
+  <desc id="desc">Pi Roam connects to one authenticated client inside a Pippi host. Each installed app gets its own signed, scoped channel to the host, not a separate Pi sign-in.</desc>
+  <rect width="900" height="330" rx="20" fill="#17152a"/>
+  <g fill="none" stroke-width="3">
+    <path stroke="#ac99ff" d="M192 165H304"/>
+    <path stroke="#58d7b5" d="M548 165H700 M592 165V86Q592 70 608 70H700 M592 165V244Q592 260 608 260H700"/>
+    <path stroke="#ac99ff" d="M197 158l-7 7 7 7m100-14 7 7-7 7"/>
+    <path stroke="#58d7b5" d="M555 158l-7 7 7 7m138-109 7 7-7 7m0 81 7 7-7 7m0 81 7 7-7 7"/>
+  </g>
+  <rect x="26" y="100" width="164" height="130" rx="15" fill="#2f2d47"/>
+  <rect x="304" y="82" width="244" height="166" rx="18" fill="#493098" stroke="#ac99ff" stroke-width="2"/>
+  <rect x="321" y="148" width="210" height="80" rx="12" fill="#312168"/>
+  <g fill="#213e40" stroke="#58d7b5">
+    <rect x="700" y="36" width="174" height="68" rx="13"/>
+    <rect x="700" y="131" width="174" height="68" rx="13"/>
+    <rect x="700" y="226" width="174" height="68" rx="13"/>
+  </g>
+  <g font-family="system-ui,sans-serif" text-anchor="middle" font-size="22" font-weight="bold" fill="#fff">
+    <text x="108" y="145">Pi Roam</text>
+    <text x="426" y="124">Pippi host</text>
+    <text x="426" y="181">One Pi client</text>
+    <text x="787" y="78">Meal Plan</text>
+    <text x="787" y="173">Plant tracker</text>
+    <text x="787" y="268">Book log</text>
+    <g font-size="17" font-weight="normal">
+      <text x="108" y="178">Sessions, data</text><text x="108" y="201">and permissions</text>
+      <text x="426" y="208">Signed in once</text>
+      <text x="247" y="127" fill="#d5caff">Shared</text><text x="247" y="149" fill="#d5caff">connection</text>
+      <text x="645" y="108" fill="#82efd0">Scoped</text><text x="645" y="130" fill="#82efd0">channels</text>
+    </g>
+  </g>
+</svg>

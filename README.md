@@ -2,6 +2,8 @@
 
 Pippi is an application host for Pi Roam. It turns a single authenticated Pi client runtime into multiple independently installed, independently presented, locally scoped applications.
 
+![One authenticated Pi client in the Pippi host serves Meal Plan, a plant tracker and a book log over separate scoped channels.](docs/host.svg)
+
 **Installed apps use the Host’s signed channel only.** The Host signs in once. Each window gets a scoped connection to that client. Closing the Host disconnects its apps. Pi lists the apps. A [plugin contribution](plugins/pippi/discovery.ts) describes which contracts an installed view needs. Meal Plan and Relay supply their own contributions. Pippi supplies one for HTML widgets. Other apps, including Coding, still open in Pi Roam.
 
 Give a Pi Roam app its own macOS launcher, Dock icon and windows. The app still uses the same Pi resource. Editing a widget in chat updates the installed app without rebuilding it.
