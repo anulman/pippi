@@ -22,13 +22,20 @@ function probe(port, origin, path, token) {
     const req = request({
       hostname: '127.0.0.1', port, path, method: token ? 'POST' : 'GET',
       headers: { Host: origin.host, Origin: origin.origin, 'Content-Type': 'application/json' },
-      signal: AbortSignal.timeout(5000),
+      signal: deadline().abortSignal,
     }, response => {
       response.resume();
       response.on('error', reject);
-      response.on('end', () => response.statusCode === 200 ? resolve() : reject());
+      response.on('end', () => {
+        if (response.statusCode === 200) return resolve();
+        stage += ` (HTTP ${response.statusCode})`;
+        reject();
+      });
     });
-    req.on('error', reject);
+    req.on('error', error => {
+      if (error.name === 'AbortError') stage += ' (timeout)';
+      reject();
+    });
     req.end(token && JSON.stringify({ token }));
   });
 }
