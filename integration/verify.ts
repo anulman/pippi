@@ -14,11 +14,12 @@ export async function smoke(loaders: string[], timeout = 20_000) {
   const siblings = new AbortController();
   const signal = AbortSignal.any([stop.signal, siblings.signal]);
   const tasks = loaders.map(file => execute(file, ['--smoke'], { signal, timeout, killSignal: 'SIGKILL' }));
+  const closed = tasks.map(task => new Promise<void>(resolve => task.child.once('close', () => resolve())));
   try {
     for (const { stdout } of await Promise.all(tasks)) console.log(stdout.trim());
   } finally {
     siblings.abort();
-    await Promise.allSettled(tasks);
+    await Promise.all(closed);
   }
 }
 
