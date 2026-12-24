@@ -1,0 +1,9 @@
+{
+  "$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+  "name": "meal.plan",
+  "version": "0.1.0",
+  "title": "Meal Plan",
+  "description": "Plan a week of dinners and shop together.",
+  "icon": "calendar_month",
+  "requires": ["pi.harness", "pi.coding"]
+}

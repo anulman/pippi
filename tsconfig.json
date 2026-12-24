@@ -1,0 +1,4 @@
+{
+  "extends": "@earendil-works/pi-roam/tsconfig.plugin.json",
+  "include": ["plugins/pippi/**/*.ts", "plugins/pippi/**/*.tsx", "examples/pip/*.ts", "examples/pop/*.ts", "integration/*.ts", "integration/calendar/*.ts", "tools/*.ts"]
+}

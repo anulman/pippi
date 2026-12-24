@@ -1,0 +1,8 @@
+{
+  "$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+  "name": "pippi.host",
+  "version": "0.1.0",
+  "requires": ["pi.chrome", "pi.coding", "pi.harness", "pi.home", "pi.html-widgets", "pi.providers", "pi.sessions", "pi.transcript"],
+  "title": "Pippi",
+  "description": "Install and open Pi Roam apps in independent windows through a shared Pippi Host."
+}

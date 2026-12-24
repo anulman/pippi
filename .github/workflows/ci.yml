@@ -1,0 +1,35 @@
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare Pi Roam 1.10.0 for Apple silicon
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          runtime="$RUNNER_TEMP/runtime"
+          mkdir -p "$runtime/node" "$runtime/pi-env"
+          fetch() {
+            curl -fsSL --retry 3 "https://dl.earendil.com/pi-roam/stable/files/$1" -o "$1"
+            echo "$2  $1" | shasum -a 256 -c -
+            tar xzf "$1" -C "$3"
+          }
+          fetch pi-roam-202612211633.tar.gz 2cdf2cf46eb96694ec51419f9534ada349438ea649ede76ee091a9e57dd31c22 "$runtime"
+          fetch node-v26.15.1-esbuild-0.28.2-darwin-arm64.tar.gz 42f33f7c3db43bfa3ecfa3e9e00bfe797f5c53540da1ac74ed4311bc1f696c79 "$runtime/node"
+          fetch pi-env-1.10.0-build.202612211633-darwin-arm64.tar.gz 682ea11d6e799d389d706edb47d33636fdc820f2334cc593247db7b533fc8458 "$runtime/pi-env"
+          echo "PIP_ROAM_RUNTIME=$runtime" >> "$GITHUB_ENV"
+          echo "$runtime/node/bin" >> "$GITHUB_PATH"
+      - name: Typecheck, validate package and run plugin tests
+        run: |
+          npm run setup
+          npm test
+      - name: Build and verify a clean macOS installation from tracked source
+        run: tools/check-clean-room.sh HEAD

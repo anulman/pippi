@@ -1,0 +1,1 @@
+../../../macos/Host/PippiManifest.swift

@@ -1,0 +1,51 @@
+.session { padding-inline-start: 18px; }
+.appHead {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 5px;
+  margin-top: 9px;
+  border-radius: 8px;
+}
+.appHead button {
+  color: inherit;
+  font: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  border-radius: 6px;
+  padding: 5px;
+}
+.appHead:hover, .appHead button:hover, .appHead:focus-within { background: color-mix(in srgb,currentColor 7%,transparent); }
+.appHead .chevron, .appHead .plus { font-size: 19px; line-height: 1; }
+.chevron[aria-expanded=true] { transform: rotate(90deg); }
+.launch { display: flex; align-items: center; flex: 1; min-width: 0; gap: 8px; }
+.launch svg { display: block; width: 17px; height: 17px; }
+.launch strong { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.appHead small { font-size: 11px; opacity: .72; border: 1px solid color-mix(in srgb,currentColor 18%,transparent); border-radius: 20px; padding: 1px 6px; }
+@media (hover:hover) {
+  .appHead:not(:hover,:focus-within) .plus { position: absolute; opacity: 0; pointer-events: none; }
+  .appHead:is(:hover,:focus-within) small { display: none; }
+}
+.hub { height: 100%; overflow: auto; font: 14px/1.45 system-ui; }
+.hub section { max-width: 980px; margin: auto; padding: clamp(16px, 4vw, 44px); }
+.hub h1 { font-size: 25px; letter-spacing: -.6px; margin: 0; }
+.hub p { opacity: .75; margin: 6px 0 20px; }
+.hub :is(header,label,footer) { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.hub header, .hub label { justify-content: space-between; }
+.hub label { font-size: 13px; font-weight: 500; }
+.hub :is(button,select) { font: inherit; max-width: 100%; border: 0; padding: 6px 12px; color: inherit;
+  background: color-mix(in srgb, currentColor 8%, transparent); border-radius: 8px; cursor: pointer; }
+.hub select { min-width: 0; flex: 1; max-width: min(100%, 320px); }
+.hub button:hover { background: color-mix(in srgb, currentColor 15%, transparent); }
+.hub button:is([data-pippi-action=install],[data-pippi-action=open]) { color: white; background: #2362d4; font-weight: 600; }
+.hub button[data-pippi-action=remove], .hub [role=alert] { color: light-dark(#b42b27, #ff928d); }
+.hub :disabled { opacity: .55; cursor: default; }
+.hub .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 14px; margin-top: 24px; align-items: start; }
+.hub article { border: 1px solid color-mix(in srgb, currentColor 14%, transparent); border-radius: 16px; padding: 18px; display: grid; gap: 16px; min-width: 0; }
+.hub strong { font-size: 16px; flex: 1; overflow-wrap: anywhere; }
+.hub small { display: block; opacity: .65; font-size: 12px; font-weight: 400; }
+.hub [data-pippi-icon] { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: #578afa24; }
+.hub svg { width: 26px; height: 26px; }
+.hub footer { font-size: 13px; }
+.suggestion { display: flex; align-items: center; gap: 12px; padding: 14px; flex-wrap: wrap; overflow-wrap: anywhere; }

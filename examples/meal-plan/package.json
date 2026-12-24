@@ -1,0 +1,20 @@
+{
+  "name": "meal.plan",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": { "./contract": "./contract.ts" },
+  "files": ["plugin.json", "plugin.ts", "chat-access.ts", "contract.ts", "server.ts", "worker.ts", "web.tsx", "style.css"],
+  "scripts": {
+    "check": "tsc -p tsconfig.json",
+    "test": "node --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=60000 test/*.test.ts"
+  },
+  "peerDependencies": { "@earendil-works/pi-roam": "^1.10.0" },
+  "devDependencies": {
+    "@earendil-works/pi-roam": "1.10.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "typescript": "5.9.3"
+  }
+}

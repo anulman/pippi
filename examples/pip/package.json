@@ -1,0 +1,10 @@
+{
+  "name": "example.pip",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "files": ["plugin.json", "plugin.ts", "persona.ts", "server.ts"],
+  "devDependencies": { "@earendil-works/pi-roam": "1.10.0" },
+  "peerDependencies": { "@earendil-works/pi-roam": "^1.10.0" }
+}

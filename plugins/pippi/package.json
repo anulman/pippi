@@ -1,0 +1,9 @@
+{
+  "name": "pippi.host",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "files": ["place.tsx", "plugin.json", "plugin.ts", "server.ts", "web.tsx", "worker.ts", "discovery.ts", "launch.ts", "access.ts", "chat-access.ts", "chat-server.ts", "chat.module.css", "chat.ts"],
+  "peerDependencies": { "@earendil-works/pi-roam": "^1.10.0" }
+}

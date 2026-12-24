@@ -1,0 +1,4 @@
+[
+  {"name":"Coding", "id":"pi.coding.app", "bundleSuffix":"coding", "symbol":"chevron.left.forwardslash.chevron.right", "color":"5154CC"},
+  {"name":"Notes", "id":"demo.notes.app", "bundleSuffix":"notes", "symbol":"text.alignleft", "color":"087763"}
+]

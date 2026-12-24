@@ -1,0 +1,93 @@
+.meal-plan {
+  --paper: light-dark(#fffefa, #222a27);
+  --ink: light-dark(#233b30, #f6f3e8);
+  --muted: light-dark(#58685e, #aebcb2);
+  --leaf: light-dark(#246345, #abdcb7);
+  --wash: light-dark(#e1efdf, #304939);
+  --line: color-mix(in srgb, var(--ink) 14%, transparent);
+  container-type: inline-size;
+  flex: 1;
+  min-height: 100%;
+  box-sizing: border-box;
+  padding: clamp(14px, 4vw, 52px);
+  background: light-dark(#f5f3e9, #171d1a);
+  color: var(--ink);
+  font: 15px/1.45 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+  accent-color: var(--leaf);
+}
+
+.meal-plan .mp-page { max-width: 1040px; margin: auto; }
+.meal-plan header, .meal-plan h2, .meal-plan li, .meal-plan label, .meal-plan form {
+  display: flex; align-items: center; gap: 8px;
+}
+.meal-plan header, .meal-plan h2 { justify-content: space-between; flex-wrap: wrap; margin: 0 0 16px; }
+.meal-plan h1 { margin: 0; font: 600 clamp(32px, 5vw, 50px)/1.2 Georgia, serif; letter-spacing: -.035em; }
+.meal-plan h2 { font: 600 20px/1.2 system-ui; letter-spacing: -.02em; }
+.meal-plan header span, .meal-plan h2 span {
+  font: 600 13px/1.5 system-ui; color: var(--leaf); background: var(--wash);
+  padding: 4px 11px; border-radius: 99px; letter-spacing: normal;
+}
+.meal-plan .mp-panels { display: grid; gap: 18px; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); align-items: start; }
+.meal-plan section {
+  padding: clamp(16px, 3vw, 28px); background: var(--paper); border: 1px solid var(--line);
+  border-radius: 20px; box-shadow: 0 3px 10px #233b3008;
+}
+.meal-plan .mp-start { text-align: center; padding-block: 60px; font-size: 18px; }
+.meal-plan .mp-start svg { width: 56px; height: 56px; color: var(--leaf); }
+.meal-plan p { margin: 14px 0; color: var(--muted); }
+.meal-plan [role=alert] { color: light-dark(#a63425, #ffa59a); flex-basis: 100%; margin: 0; }
+.meal-plan button, .meal-plan input:not([type=checkbox]) {
+  box-sizing: border-box; font: inherit; border: 0; border-radius: 10px; padding: 9px 14px; min-height: 40px;
+}
+.meal-plan button { cursor: pointer; font-weight: 600; color: var(--paper); background: var(--leaf); }
+.meal-plan :disabled { cursor: default; opacity: .6; }
+.meal-plan button:enabled:hover { filter: brightness(1.12); }
+.meal-plan :focus-visible { outline: 2px solid var(--leaf); outline-offset: 2px; }
+.meal-plan form { flex-wrap: wrap; min-width: 0; }
+.meal-plan input:not([type=checkbox]) {
+  flex: 1 0 116px; min-width: 0; max-width: 100%; color: inherit; background: transparent;
+  border: 1px solid color-mix(in srgb, var(--ink) 35%, transparent); font-size: 16px;
+}
+.meal-plan .mp-plain, .meal-plan .mp-edit { color: var(--muted); background: transparent; font-weight: 500; padding: 8px; }
+.meal-plan .mp-plain:enabled:hover, .meal-plan .mp-edit:hover { background: var(--wash); filter: none; }
+.meal-plan .mp-day {
+  display: grid; grid-template-columns: 98px minmax(0, 1fr); align-items: center; gap: 8px;
+  border-top: 1px solid var(--line); padding: 8px 0; min-height: 42px;
+}
+.meal-plan .mp-day strong { color: var(--leaf); font-size: 14px; font-weight: 650; }
+.meal-plan .mp-edit { display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; }
+.meal-plan .mp-edit[data-empty=false] { color: var(--ink); }
+.meal-plan .mp-day input:not([type=checkbox]) { flex-basis: 100%; }
+.meal-plan button svg { width: 18px; height: 18px; flex: none; display: block; color: var(--muted); }
+.meal-plan ul { list-style: none; margin: 0; padding: 0; }
+.meal-plan li { border-top: 1px solid var(--line); }
+.meal-plan label { flex: 1; padding: 12px 0; gap: 12px; cursor: pointer; }
+.meal-plan input[type=checkbox] { width: 20px; height: 20px; margin: 0; flex: none; cursor: inherit; appearance: auto; }
+.meal-plan input:checked + span { color: var(--muted); text-decoration: line-through; }
+.meal-plan progress { display: block; width: 100%; height: 8px; margin: 16px 0; }
+
+@container (max-width: 700px) {
+  .meal-plan .mp-panels { grid-template-columns: minmax(0, 1fr); }
+}
+@container (max-width: 370px) {
+  .meal-plan .mp-day { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}
+
+.mp-mac { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.mp-mac button, .meal-plan .mp-mac button {
+  display: inline-flex; gap: 7px; align-items: center; font: 600 14px/1.3 system-ui; cursor: pointer;
+  padding: 9px 13px; border-radius: 10px; background: #2362d4; color: white; border: none;
+}
+.mp-mac button svg, .meal-plan .mp-mac button svg { width: 17px; height: 17px; color: inherit; }
+.mp-installed { font: 600 11px/1.5 system-ui; padding: 2px 7px; color: light-dark(#225337, #bcf4cf); background: light-dark(#d9f0e0, #254532); border-radius: 20px; }
+
+.mp-access p { margin: 0 0 12px; }
+.mp-access [role=alert] { color: light-dark(#a63425, #ffa59a); }
+.mp-access > div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.mp-access button {
+  border: 1px solid currentColor; border-radius: 10px; color: inherit; background: transparent;
+  cursor: pointer; font: inherit; padding: 8px 14px;
+}
+.mp-access button + button { color: light-dark(white, #222a27); background: light-dark(#246345, #abdcb7); }
+.mp-access button:disabled { cursor: default; opacity: .6; }

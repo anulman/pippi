@@ -1,0 +1,21 @@
+{
+  "name": "Pip",
+  "bundleIdentifier": "dev.pippi.pip",
+  "assistant": "Pip",
+  "rootPlugin": "../examples/pip",
+  "pluginUpgrades": [
+    {
+      "source": "../examples/meal-plan",
+      "stock": "c4QWzavPmqRIDVoxY9bdmVRDZ7PRafzHpENjLLZH1M4=",
+      "files": ["README.md", "plugin.json", "package.json", "plugin.ts", "chat-access.ts", "contract.ts", "worker.ts", "server.ts", "web.tsx", "style.css"]
+    },
+    {
+      "source": "../examples/engineering",
+      "stock": "sjZ5F0LAe8IRWmGO+uus+ckPLe5718dJh/h0nNKTFuI=",
+      "files": ["README.md", "package.json", "plugin.json", "plugin.ts", "style.css", "tsconfig.json", "web.tsx"]
+    }
+  ],
+  "label": "Personal",
+  "connection": "local",
+  "missingLauncherPolicy": "hide"
+}

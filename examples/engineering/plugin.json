@@ -1,0 +1,8 @@
+{
+  "$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+  "name": "demo.engineering",
+  "version": "0.1.0",
+  "title": "Relay",
+  "description": "Explore a sample sprint and review a change to a webhook retry policy.",
+  "icon": "call_split"
+}

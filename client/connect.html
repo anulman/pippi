@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-src 'none'; form-action 'none'; base-uri 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connect to Pi</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      font: 15px/1.45 system-ui, sans-serif;
+      background: light-dark(#fafafc, #1c1c1e);
+      color: light-dark(#1d1d20, #f5f5f7);
+      --secondary: light-dark(#595960, #babac1);
+      --accent: light-dark(#2362d4, #80b3ff);
+      --line: light-dark(#dcdce1, #404044);
+    }
+
+    body {
+      display: flex;
+      margin: 0;
+      min-height: 100vh;
+    }
+
+    main {
+      width: min(34rem, 100% - 3rem);
+      margin: auto;
+      padding-block: 1.5rem;
+      text-align: center;
+      overflow-wrap: anywhere;
+    }
+
+    fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+    p { margin: 0; }
+    header, form, .actions {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: .65rem;
+    }
+
+    header { font-size: 1.15rem; font-weight: 600; letter-spacing: -.02em; }
+    svg { color: var(--accent); flex: none; }
+    h1 { font-size: 2rem; line-height: 1.2; letter-spacing: -.035em; margin: .6em 0 .25em; }
+    label, #owner, [role="status"] { color: var(--secondary); }
+    form { margin-top: 1.25rem; }
+    .actions { margin-top: 1.6rem; flex-wrap: wrap; }
+
+    input, button {
+      box-sizing: border-box;
+      font: inherit;
+      color: inherit;
+      min-height: 2.65rem;
+      border: 1px solid transparent;
+      border-radius: .65rem;
+    }
+
+    input {
+      flex: 1;
+      min-width: 0;
+      padding: .5rem .8rem;
+      background: light-dark(white, #28282b);
+      border-color: light-dark(#a7a7ad, #79797f);
+    }
+
+    input::placeholder { color: var(--secondary); }
+    button {
+      padding: .5rem 1.2rem;
+      background: light-dark(#eaeaef, #38383d);
+      font-weight: 550;
+      cursor: pointer;
+    }
+
+    .primary { background: #2362d4; color: white; }
+    button:enabled:hover { box-shadow: inset 0 0 0 2rem light-dark(#0001, #fff1); }
+    button:enabled:active { filter: brightness(.88); }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    fieldset:disabled :is(button, input) { opacity: .6; cursor: progress; }
+
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      margin: 1.35rem 0;
+      color: var(--secondary);
+      font-size: .9rem;
+    }
+
+    .divider::before, .divider::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+    #owner { margin-top: .65rem; font-size: .9rem; text-wrap: balance; }
+    fieldset:enabled + [role="status"] { display: none; }
+    fieldset:not([hidden]) + [role="status"], #error:not(:empty) { margin-top: 1rem; }
+    #error { color: light-dark(#b42b27, #ff928d); }
+
+    @media (max-width: 26rem) {
+      form { flex-direction: column; align-items: stretch; }
+      input { flex: auto; width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <fieldset hidden>
+      <header>
+        <svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32" fill="currentColor">
+          <path d="M16 3C8 3 2 8 2 15c0 4 2 7 5 9l-1 5 7-3q1.5.3 3 .3c8 0 14-5 14-11.3S24 3 16 3Z"/>
+          <path d="M10 15h.1m5.9 0h.1m5.9 0h.1" stroke="Canvas" stroke-width="3" stroke-linecap="round"/>
+        </svg>
+        <span id="product"></span>
+      </header>
+      <h1></h1>
+      <div id="new">
+        <div id="personal">
+          <button id="local" class="primary" aria-describedby="owner">Use local Pi</button>
+          <p id="owner">Start a separate Pi on this device and sign in as its owner.</p>
+          <div class="divider">or</div>
+        </div>
+        <label for="address">Enter your Pi’s HTTPS address to sign in.</label>
+        <form>
+          <input id="address" type="url" required placeholder="https://pi.example.org"
+            autocomplete="off" autocapitalize="none" spellcheck="false">
+          <button id="remote" class="primary" type="submit">Connect</button>
+        </form>
+      </div>
+      <div id="saved">
+        <div class="actions">
+          <button id="resume" class="primary"></button>
+          <button id="forget">Switch Pi</button>
+        </div>
+      </div>
+    </fieldset>
+    <p role="status">Loading…</p>
+    <p id="error" role="alert"></p>
+  </main>
+  <script>
+    const send = message => window.webkit.messageHandlers.pipConnection.postMessage(message);
+    const controls = document.querySelector('fieldset');
+    const address = document.querySelector('#address');
+    const resume = document.querySelector('#resume');
+    const error = document.querySelector('#error');
+
+    function render(state) {
+      document.title = state.name;
+      document.querySelector('#product').textContent = state.name;
+      document.querySelector('h1').textContent = state.saved || `Connect to ${state.label} Pi`;
+      document.querySelector('#personal').hidden = state.remoteOnly;
+      document.querySelector('#remote').classList.toggle('primary', state.remoteOnly);
+      document.querySelector('#new').hidden = !!state.saved;
+      document.querySelector('#saved').hidden = !state.saved;
+      resume.textContent = state.stopped ? 'Start local Pi' : 'Resume';
+      error.textContent = state.error || '';
+      controls.hidden = false;
+      (state.saved ? resume : state.remoteOnly ? address : document.querySelector('#local')).focus();
+      document.body.dataset.ready = 'true';
+    }
+
+    async function request(message) {
+      if (controls.disabled) return;
+      controls.disabled = true;
+      error.textContent = '';
+      let state;
+      try {
+        state = await send(message);
+      } catch {
+        error.textContent = 'Couldn’t connect to Pi. Try reopening the app.';
+        return;
+      } finally {
+        controls.disabled = false;
+      }
+      if (message.op === 'state' && state.remoteOrigin) address.value = state.remoteOrigin;
+      render(state);
+    }
+
+    document.querySelector('form').onsubmit = event => {
+      event.preventDefault();
+      request({ op: 'remote', address: address.value.trim() });
+    };
+    for (const op of ['local', 'resume', 'forget']) {
+      document.getElementById(op).onclick = () => request({ op });
+    }
+    request({ op: 'state' });
+  </script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+Pip  /  Meal Plan                                      MacBook test drive
+
+This is a disposable local Pi with a scripted demo model. It only understands
+the two messages below. The tools, consent prompt, app installation, live edits
+and saved shopping list are real. No account or model key is required.
+
+1. Open Pip.app next to this file. Choose “Use local Pi”.
+2. Select the existing Meal Plan chat in the sidebar. Do not create a new chat.
+3. Copy this exact line into chat and send:
+
+Make a meal plan with bean tacos on Tuesday. Add beans and limes to the shopping list.
+
+4. The reply suggests Meal Plan. It does not install it.
+   Click “Install on this Mac”. You can cancel, then try again.
+   Confirm Install for meal.plan.app. Meal Plan opens automatically.
+5. Put the two windows side by side. In the same chat send:
+
+Change Tuesday to lentil curry and add lentils to the shopping list.
+
+6. Watch Tuesday and the shopping list update, then check off an item.
+   Edit another dinner. Quit Meal Plan with ⌘Q. Use the same Open button
+   in chat to reopen it and check that your edits survived.
+
+To stop: Quit Meal Plan. In Pip choose File → Stop Local Pi, then quit Pip.
+To resume: Open Pip again and start the local Pi. Your edits are retained.
+
+This is a development build. Leave Pip.app in this folder during the test.
+Don't enter secrets or personal data. The folder is temporary, not a backup.

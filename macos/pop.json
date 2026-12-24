@@ -1,0 +1,9 @@
+{
+  "name": "Pop",
+  "bundleIdentifier": "dev.pippi.pop",
+  "assistant": "Pop",
+  "label": "Engineering",
+  "connection": "remote",
+  "featuredApp": "demo.engineering.app",
+  "missingLauncherPolicy": "hide"
+}

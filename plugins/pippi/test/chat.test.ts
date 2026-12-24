@@ -1,0 +1,228 @@
+import assert from "node:assert/strict";
+import { resolve } from "node:path";
+import test from "node:test";
+import {
+  BACKGROUND_CONTEXT, PI_WORKSPACE, sessionOf, until, withAbortSignal, withTicks, Workspace,
+} from "@earendil-works/pi-roam/v1";
+import { CodingApp } from "@earendil-works/pi-roam/v1/coding";
+import { WidgetKind } from "@earendil-works/pi-roam/v1/html-widgets";
+import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
+import { fauxAssistantMessage } from "@earendil-works/pi-roam/v1/worker";
+import { owner, person, TEST_MODEL_PROVIDER, testHarness, testServer, within } from "@earendil-works/pi-roam/v1/testing";
+import { Chat, ChatContext, widgetApp } from "../chat.ts";
+import { pippiHost, PipApp } from "../plugin.ts";
+import { ChatRegistry } from "../chat-server.ts";
+
+const plugins = [resolve(import.meta.dirname, ".."), resolve(import.meta.dirname, "../../../examples/meal-plan")];
+const meal = "meal.plan.app";
+
+test("Chat creates private sessions and keeps app history separate after restart", { timeout: 30_000 }, async t => {
+  const ctx = withAbortSignal(t.signal, BACKGROUND_CONTEXT);
+  let server = await testServer({ plugins }, ctx);
+  t.after(() => server.close(BACKGROUND_CONTEXT));
+  const creator = await owner(server, ctx);
+  const client = await server.client(creator, ctx);
+  const root = await client.get(Chat, { app: "" }, within("root chat", ctx));
+  const app = await client.get(Chat, { app: meal }, ctx);
+  assert.equal(root.canManage.value, true);
+  await until(root.members, ids => ids.includes(meal), within("seeded Meal Plan", ctx));
+  const { id } = await app.create({}, within("create meal chat", ctx));
+  const session = await client.get(Workspace, { workspace: id }, ctx);
+  assert.ok(session.info.value.present && session.info.value.private);
+  const { id: other } = await root.create({}, ctx);
+  const pi = withTicks(await client.get(Workspace, { workspace: PI_WORKSPACE }, ctx), "make", "move");
+  assert.ok(pi);
+  const { workspace } = await pi.makeWorkspace({ kind: SessionWorkspace.name, name: "Other", input: {} }, ctx);
+  const coding = await client.get(Chat, { app: CodingApp }, ctx);
+  const { id: code } = await coding.create({}, ctx);
+  const rows = await until(root.sessions, list => list.length === 4, within("root history", ctx));
+  assert.equal(rows.find(row => row.id === code)?.origin, CodingApp);
+  const scoped = await until(coding.sessions, list => list.length > 0, within("Coding history", ctx));
+  assert.deepEqual(scoped.map(row => row.id), [code]);
+  assert.equal(rows.find(row => row.id === workspace)?.origin, null);
+  assert.equal(rows.find(row => row.id === other)?.origin, "");
+  const only = await until(app.sessions, list => list.length > 0, within("app history", ctx));
+  assert.deepEqual(only, [{ id, title: "New chat", origin: meal, archived: false }]);
+  await pi.archiveWorkspace({ workspace: id, archived: true }, ctx);
+  await until(app.sessions, list => list.length === 1 && list[0]?.archived === true, within("archive", ctx));
+  server = await server.restart(ctx);
+  const next = await server.client(creator, ctx);
+  const reopened = await next.get(Chat, { app: meal }, ctx);
+  const archived = await until(reopened.sessions, list => list.length > 0, within("reopen", ctx));
+  assert.deepEqual(archived, [{ id, title: "New chat", origin: meal, archived: true }]);
+  const registry = await server.host.get(ChatRegistry, {}, ctx);
+  assert.deepEqual(registry.origins.value.find(row => row.id === id), { id, creator: creator.person, app: meal });
+  assert.equal(registry.origins.value.some(row => row.id === sessionOf(workspace)), false);
+  const parent = withTicks(await next.get(Workspace, { workspace: PI_WORKSPACE }, ctx), "move");
+  assert.ok(parent);
+  await parent.archiveWorkspace({ workspace: id, archived: false }, ctx);
+  const restored = await until(reopened.sessions, list => list[0]?.archived === false, within("restore", ctx));
+  assert.deepEqual(restored, only);
+  assert.deepEqual(server.errors, []);
+});
+
+test("a chat never gives the caller new access to sessions, membership or creation", { timeout: 30_000 }, async t => {
+  const ctx = withAbortSignal(t.signal, BACKGROUND_CONTEXT);
+  const server = await testServer({ plugins }, ctx);
+  t.after(() => server.close(BACKGROUND_CONTEXT));
+  const admin = await server.client(await owner(server, ctx), ctx);
+  const pi = withTicks(await admin.get(Workspace, { workspace: PI_WORKSPACE }, ctx), "share");
+  assert.ok(pi);
+  const guest = await person(server, { name: "Guest" }, ctx);
+  const party = { kind: "person", person: guest.person } as const;
+  await pi.setRole({ party, role: "viewer" }, ctx);
+  const client = await server.client(guest, ctx);
+  const root = await client.get(Chat, { app: "" }, ctx);
+  assert.equal(root.canManage.value, false);
+  await assert.rejects(root.create({}, ctx), { code: "forbidden" });
+  await assert.rejects(root.membership({ app: meal, installed: false }, ctx), { code: "forbidden" });
+  const chat = await admin.get(Chat, { app: meal }, ctx);
+  await assert.rejects(chat.create({ ...{ app: "" }, main: undefined }, ctx), { code: "invalid" });
+  const { id } = await chat.create({}, ctx);
+  const worker = await server.client({ kind: "worker", session: id }, ctx);
+  await assert.rejects(worker.get(Chat, { app: "" }, ctx), { code: "forbidden" });
+  await assert.rejects(admin.get(Chat, { app: "https://invalid.example" }, ctx), { code: "forbidden" });
+  const registry = await server.host.get(ChatRegistry, {}, ctx);
+  await assert.rejects(registry.bind({ id, creator: guest.person, app: "" }, ctx), { code: "forbidden" });
+  const session = withTicks(await admin.get(Workspace, { workspace: id }, ctx), "share", "rename");
+  assert.ok(session);
+  await session.setName({ name: "Family dinner" }, ctx);
+  const app = await client.get(Chat, { app: meal }, ctx);
+  const own = await admin.get(Chat, { app: "" }, ctx);
+  await own.create({}, ctx);
+  const hidden = await app.sessions.watch(ctx);
+  assert.deepEqual(hidden.value, []);
+  await hidden.stop();
+  await session.setRole({ party, role: "viewer" }, ctx);
+  const visible = await until(app.sessions, rows => rows.length > 0, within("shared history", ctx));
+  assert.deepEqual(visible, [{ id, title: "Family dinner", origin: meal, archived: false }]);
+  const all = await until(root.sessions, rows => rows.length > 0, within("guest root", ctx));
+  assert.deepEqual(all, visible);
+  await session.setRole({ party, role: "none" }, ctx);
+  await until(app.sessions, rows => !rows.length, within("lost access", ctx));
+  assert.deepEqual(server.errors, []);
+});
+
+test("cluster changes affect existing chats and survive a Pi restart", { timeout: 30_000 }, async t => {
+  const ctx = withAbortSignal(t.signal, BACKGROUND_CONTEXT);
+  let server = await testServer({ plugins }, ctx);
+  t.after(() => server.close(BACKGROUND_CONTEXT));
+  const creator = await owner(server, ctx);
+  const client = await server.client(creator, ctx);
+  const root = await client.get(Chat, { app: "" }, ctx);
+  const app = await client.get(Chat, { app: meal }, ctx);
+  const { id } = await app.create({}, ctx);
+  const place = withTicks(await client.get(Workspace, { workspace: id }, ctx), "make");
+  assert.ok(place);
+  const { thing } = await place.makeThing({ kind: WidgetKind.name, name: "Menu", input: { html: "<h1>Menu</h1>" } }, ctx);
+  const library = await client.get(Chat, { app: PipApp }, ctx);
+  await library.create({}, ctx);
+  const malformed = await client.get(Chat, { app: pippiHost.app("widget-malformed") }, ctx);
+  await assert.rejects(malformed.create({}, ctx), { code: "invalid" });
+  const widget = widgetApp(thing);
+  await assert.rejects(root.membership({ app: pippiHost.app(`widget-${id}`), installed: true }, ctx), { code: "forbidden" });
+  await assert.rejects(root.membership({ app: CodingApp, installed: true }, ctx), { code: "invalid" });
+  await assert.rejects(app.membership({ app: meal, installed: false }, ctx), { code: "forbidden" });
+  await root.membership({ app: widget, installed: true }, ctx);
+  await until(root.policies, current => current[widget] === "auto", within("added widget", ctx));
+  const menu = await client.get(Chat, { app: widget }, ctx);
+  const second = await menu.create({}, ctx);
+  await until(menu.sessions, rows => rows.length === 1 && rows[0].id === second.id, within("widget chat", ctx));
+  assert.deepEqual(await until(menu.members, () => true, ctx), [widget]);
+  await root.membership({ app: widget, installed: true, policy: "ask" }, ctx);
+  await root.membership({ app: widget, installed: true }, ctx);
+  await root.membership({ app: meal, installed: false }, ctx);
+  await until(app.members, current => current.length === 0, within("removed meal", ctx));
+  const rows = await until(app.sessions, list => list.length > 0, within("kept history", ctx));
+  assert.deepEqual(rows.map(row => row.id), [id]);
+  server = await server.restart(ctx);
+  const next = await server.client(creator, ctx);
+  const resumed = await next.get(Chat, { app: "" }, ctx);
+  assert.deepEqual(await until(resumed.policies, () => true, ctx), { [widget]: "ask" });
+  await resumed.membership({ app: meal, installed: true, policy: "off" }, ctx);
+  await resumed.membership({ app: widget, installed: false }, ctx);
+  const registry = await server.host.get(ChatRegistry, {}, ctx);
+  const installed = await until(registry.members, () => true, ctx);
+  assert.deepEqual(installed.map(row => [row.app, row.policy]), [[meal, "off"]]);
+  assert.deepEqual(server.errors, []);
+  const separate = await testServer({ plugins }, ctx);
+  t.after(() => separate.close(BACKGROUND_CONTEXT));
+  const isolated = await separate.host.get(ChatRegistry, {}, ctx);
+  const defaults = await until(isolated.members, members => members.length > 0, within("second Pi", ctx));
+  assert.deepEqual(isolated.origins.value, []);
+  assert.equal(defaults[0].policy, "auto");
+  assert.notEqual(defaults[0].thing, installed[0].thing);
+  assert.deepEqual(separate.errors, []);
+});
+
+test("main chats are private, stable per person and assistant, not the most recent or a matching title", { timeout: 30_000 }, async t => {
+  const ctx = withAbortSignal(t.signal, BACKGROUND_CONTEXT);
+  let server = await testServer({ plugins }, ctx);
+  t.after(() => server.close(BACKGROUND_CONTEXT));
+  const user = await owner(server, ctx);
+  const client = await server.client(user, ctx);
+  const root = await client.get(Chat, { app: "" }, ctx);
+  const pi = withTicks(await client.get(Workspace, { workspace: PI_WORKSPACE }, ctx), "make", "move")!;
+  const other = await pi.makeWorkspace({ kind: SessionWorkspace.name, name: "Pip", input: {} }, ctx);
+  const [pip, same] = await Promise.all([root.create({ main: "Pip" }, ctx), root.create({ main: "Pip" }, ctx)]);
+  assert.equal(pip.id, same.id);
+  assert.notEqual(pip.id, other.workspace);
+  const third = await root.create({ main: "Acme Concierge" }, ctx);
+  assert.notEqual(third.id, pip.id);
+  await assert.rejects(root.create({ main: "" }, ctx), { code: "invalid" });
+  await assert.rejects(root.create({ main: "not\na prompt" }, ctx), { code: "invalid" });
+  const pop = await root.create({ main: "Pop" }, ctx);
+  assert.notEqual(pop.id, pip.id);
+  const extra = await root.create({}, ctx);
+  assert.notEqual(extra.id, pip.id);
+  const peer = await person(server, { name: "Engineer", in: [pi.info.value.workspace], role: "editor" }, ctx);
+  const colleague = await server.client(peer, ctx);
+  const company = await colleague.get(Chat, { app: "" }, ctx);
+  assert.notEqual((await company.create({ main: "Pop" }, ctx)).id, pop.id);
+  const app = await client.get(Chat, { app: meal }, ctx);
+  await assert.rejects(app.create({ main: "Pip" }, ctx), { code: "forbidden" });
+  for (const [id, expected] of [[pip.id, "Pip"], [pop.id, "Pop"], [extra.id, null]] as const) {
+    const worker = await server.client({ kind: "worker", session: id }, ctx);
+    const context = await worker.get(ChatContext, {}, ctx);
+    assert.equal(context.main.value, expected);
+    assert.equal(context.origin.value, "");
+    const info = (await client.get(Workspace, { workspace: id }, ctx)).info.value;
+    assert.ok(info.present && info.private);
+  }
+  await pi.archiveWorkspace({ workspace: pip.id, archived: true }, ctx);
+  await assert.rejects(root.create({ main: "Pip" }, ctx));
+  await pi.archiveWorkspace({ workspace: pip.id, archived: false }, ctx);
+  server = await server.restart(ctx);
+  const next = await (await server.client(user, ctx)).get(Chat, { app: "" }, ctx);
+  assert.deepEqual(await next.create({ main: "Pip" }, ctx), pip);
+  assert.deepEqual(await next.create({ main: "Pop" }, ctx), pop);
+  assert.deepEqual(server.errors, []);
+});
+
+test("Root instructions follow the session origin in the model request", { timeout: 45_000 }, async t => {
+  const ctx = withAbortSignal(t.signal, BACKGROUND_CONTEXT);
+  const pippi = resolve(import.meta.dirname, "..");
+  const roots = ["pip", "pop"].map(name => resolve(import.meta.dirname, "../../../examples", name));
+  const server = await testServer({ plugins: [pippi, ...roots, TEST_MODEL_PROVIDER] }, ctx);
+  t.after(() => server.close(BACKGROUND_CONTEXT));
+  const creator = (await owner(server, ctx)).person;
+  const registry = await server.host.get(ChatRegistry, {}, ctx);
+  for (const [app, main] of [["", "Pip"], ["", "Pop"], ["", "Untrusted instructions"], ["", undefined], [meal, undefined]] as const) {
+    const worker = await testHarness(server, { plugins: [pippi] }, ctx);
+    try {
+      await registry.bind({ id: worker.session, creator, app, ...(main && { main }) }, ctx);
+      let request = "";
+      worker.respond([context => {
+        request = JSON.stringify(context.messages);
+        return fauxAssistantMessage("Ready");
+      }]);
+      assert.equal((await worker.ask("Hello", ctx)).status, "done");
+      assert.ok(!request.includes("Untrusted instructions"));
+      assert.equal(request.includes("You are a Meal Plan assistant."), app === meal);
+      assert.equal(request.includes("You are Pip, the human operator's personal agentic assistant."), main === "Pip");
+      assert.equal(request.includes("You are Pop, the organization's company-wide agentic assistant."), main === "Pop");
+    } finally {
+      await worker.close(BACKGROUND_CONTEXT);
+    }
+  }
+});
