@@ -2,13 +2,13 @@
 
 Pippi is an application host for Pi Roam. It turns a single authenticated Pi client runtime into multiple independently installed, independently presented, locally scoped applications.
 
-![One authenticated Pi client in the Pippi host serves Meal Plan, a plant tracker and a book log over separate scoped channels.](docs/host.svg)
+**Pip** is a personal assistant with a managed local Pi. **Pop** is a company-wide assistant on an existing remote Pi. They share an implementation, but each is an independent Pippi host with its own runtime, authenticated Pi client and installed apps.
 
-**Installed apps use the Host’s signed channel only.** The Host signs in once. Each window gets a scoped connection to that client. Closing the Host disconnects its apps. Pi lists the apps. A [plugin contribution](plugins/pippi/discovery.ts) describes which contracts an installed view needs. Meal Plan and Relay supply their own contributions. Pippi supplies one for HTML widgets. Other apps, including Coding, still open in Pi Roam.
+![Two independent hosts on one Mac. Pip connects Meal Plan and a plant tracker to a local Pi. Pop connects Relay to a remote Pi. Each host signs in once.](docs/host.svg)
 
-Give a Pi Roam app its own macOS launcher, Dock icon and windows. The app still uses the same Pi resource. Editing a widget in chat updates the installed app without rebuilding it.
+**Installed apps connect only to the host that installed them.** Each app gets its own macOS launcher, Dock icon and windows. It uses a signed, scoped channel to its host’s Pi client. Quitting Pip disconnects Pip’s apps without interrupting Pop or its apps.
 
-This repository contains two reference products. **Pip** is a personal assistant with a managed local Pi. **Pop** is a company-wide assistant on an existing remote Pi. They use the same host, but they don't share a profile or require the same apps.
+You can update Pip and Pop independently. Updating Pip’s embedded runtime changes the runtime for Pip’s apps, not Pop’s. With the [ad hoc builds](docs/native-trust.md) in this preview, changing the framework executable requires repairing that host’s launchers. Editing a widget in chat updates the installed app without rebuilding it.
 
 This is an independent development project. The macOS bundles use ad hoc signing. **Do not redistribute the binaries or connect an untrusted Pi.** Use a disposable Pi and sample data. A separate server directory is not a filesystem sandbox.
 
@@ -19,9 +19,11 @@ This is an independent development project. The macOS bundles use ad hoc signing
 | [Pi](https://github.com/earendil-works/pi) | Runs agents, models and tools. |
 | Pi Roam | Hosts people, sessions, workspaces, plugins, app views, resources, permissions and live updates. |
 | Pippi | Defines how a host presents a Pi app, installs a launcher, routes an activation and opens app chat. Implemented here by the [plugin](plugins/pippi/) and [macOS code](macos/). |
-| Pippi host | Owns the distribution identity, connection, installation records and native capabilities. A **root** is the host's primary user experience. They currently share an executable. |
+| Pippi host | Owns the distribution identity, connection, installation records and native capabilities. A **root** is the host's primary user experience. Each host runs its root in its own executable. |
 | Pippi app | Presents an existing app or widget in an independent rendering process. It does not acquire new server permissions just by opening a window. |
 | Pip and Pop | Choose product defaults and examples. Neither product defines what every Pippi host must look like. |
+
+Pi lists the apps. A [plugin contribution](plugins/pippi/discovery.ts) describes which contracts an installed view needs. Meal Plan and Relay supply their own contributions. Pippi supplies one for HTML widgets. Other apps, including Coding, still open in Pi Roam.
 
 Pip installs the matching Pippi plugin on a fresh local Pi. Pop needs a compatible deployment of Pippi, the Pop Root and Relay on a separate test Pi. Pi Roam itself is unchanged. An incompatible plugin cannot fall back to an independent sign-in.
 
