@@ -39,6 +39,9 @@ final class MealPlanTests: XCTestCase {
             })()
             """, "proposal")
         try await wait(chat, "!!document.querySelector('[data-transcript-shown=\"pippi__host__tools__widget\"] article a')", "custom proposal")
+        try await wait(chat, """
+            document.querySelector('[data-transcript-shown="pippi__host__tools__widget"] article img')?.naturalWidth > 0
+            """, "widget artwork")
         let third = WKWebViewConfiguration()
         third.websiteDataStore = config.websiteDataStore
         let custom = WKWebView(frame: chat.frame, configuration: third)

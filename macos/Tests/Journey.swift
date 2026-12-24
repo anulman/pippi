@@ -53,7 +53,11 @@ struct Journey {
         let example = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("meal-plan")
         try fm.copyItem(at: example, to: plugins.appendingPathComponent("meal-plan"))
         try fm.copyItem(at: example.deletingLastPathComponent().appendingPathComponent("engineering"), to: plugins.appendingPathComponent("engineering"))
-        let host = PipHost(parent: .main) { _, title, _ in title == "Meal Plan" || title == "Relay" || title == "Counter" }
+        try checkIconRequests()
+        let host = PipHost(parent: .main) { action, title, _, preview in
+            if action == "Install" && title == "Meal Plan" { return preview?.isValid == true }
+            return title == "Meal Plan" || title == "Relay" || title == "Counter"
+        }
         delivery.host = host
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1120, height: 720),
                               styleMask: [.titled], backing: .buffered, defer: false)
@@ -65,6 +69,32 @@ struct Journey {
             try? await host.run(.stop)
             throw error
         }
+    }
+
+    static func checkIconRequests() throws {
+        let pixels = Data(repeating: 255, count: 256 * 256 * 4).base64EncodedString()
+        var request: [String: Any] = ["version": 1, "op": "install", "id": meal, "artwork": pixels]
+        for op in ["install", "repair"] {
+            request["op"] = op
+            guard try DeviceRequest.decode(request).icon(for: meal) != nil else { throw Failure.unavailable }
+        }
+        request["mask"] = Data(repeating: 255, count: 256 * 256).base64EncodedString()
+        do {
+            _ = try DeviceRequest.decode(request)
+            throw Failure.unavailable
+        } catch DeviceBridge.Failure.denied {}
+        request["mask"] = nil
+        request["artwork"] = String(repeating: "!", count: pixels.count)
+        do {
+            _ = try DeviceRequest.decode(request).icon(for: meal)
+            throw Failure.unavailable
+        } catch DeviceBridge.Failure.denied {}
+        request["artwork"] = pixels
+        request["op"] = "open"
+        do {
+            _ = try DeviceRequest.decode(request)
+            throw Failure.unavailable
+        } catch DeviceBridge.Failure.denied {}
     }
 
     static func connect(_ host: PipHost, window: NSWindow) async throws -> WKWebView {

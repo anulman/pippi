@@ -30,7 +30,18 @@ struct DeviceRequest: Decodable {
     let op: Operation
     let hostProtocol: HostProtocol?
     let catalog: LiveCatalog?
-    let id, mask, session, href: String?
+    let id, session, href: String?
+    private let mask, artwork: String?
+    var updatesIcon: Bool { op == .repair && artwork != nil }
+
+    func icon(for id: String) throws -> AppIcon? {
+        guard let encoded = artwork ?? mask else { return nil }
+        let byteCount = 256 * 256 * (artwork == nil ? 1 : 4)
+        guard encoded.utf8.count == 4 * ((byteCount + 2) / 3), let pixels = Data(base64Encoded: encoded) else {
+            throw DeviceBridge.Failure.denied
+        }
+        return try artwork == nil ? AppIcon.registered(id: id, mask: pixels) : AppIcon.artwork(pixels)
+    }
 
     static func decode(_ body: Any) throws -> Self {
         guard let object = body as? [String: Any], JSONSerialization.isValidJSONObject(object) else { throw DeviceBridge.Failure.denied }
@@ -43,7 +54,8 @@ struct DeviceRequest: Decodable {
         case .incompatible, .offline, .list: keys = []
         case .inspect, .remove: keys = ["id"]
         case .open: keys = ["id", "href"]
-        case .install, .repair: keys = ["id", "mask"]
+        case .install, .repair:
+            keys = request.artwork != nil ? ["id", "artwork"] : ["id", "mask"]
         case .select: keys = ["session"]
         }
         guard request.version == 1, Set(object.keys).isSubset(of: keys.union(["version", "op"])) else {

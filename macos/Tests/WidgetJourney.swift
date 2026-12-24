@@ -68,6 +68,21 @@ extension Journey {
         guard !leaf.isTerminated, leaf.terminate() else { throw Failure.unavailable }
         try await wait { leaf.isTerminated && !host.hasTraffic(app: app) }
         print("PASS: Counter rendered the live edit with its previous state before quitting")
+        let pixels = try await web.callAsyncJavaScript("""
+            const image = new Image();
+            image.src = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="24" fill="#b64583"/></svg>');
+            await image.decode();
+            const artwork = window.pippiBroker.artwork(image);
+            await window.webkit.messageHandlers.pippiDevice.postMessage({ version: 1, op: 'repair', id, artwork });
+            return artwork;
+            """, arguments: ["id": app], in: nil, contentWorld: .page)
+        let file = bundle.appendingPathComponent("Contents/Resources/App.icns")
+        guard let encoded = pixels as? String, let bytes = Data(base64Encoded: encoded),
+              bytes.count == 256 * 256 * 4, bytes[0] == 0,
+              Array(bytes[131584..<131588]) == [182, 69, 131, 255],
+              try Data(contentsOf: file) == AppIcon.artwork(bytes).data else { throw Failure.unavailable }
+        try RuntimeTrust.verifyLeaf(at: bundle, bundleID: id, appID: app)
+        print("PASS: WebKit rendered full-color artwork and the signed launcher retained its identity")
         try await click(web, "open", app: app)
         try await wait { !host.busy && host.hasTraffic(app: app) }
         try await expect(web, "counterJourney.state.heading === 'Updated' && counterJourney.state.prior === 'Updated'")

@@ -46,7 +46,11 @@ Neither policy removes files, clears membership, or changes Pi access. Only an e
 
 ## Publication and recovery
 
-The Pippi plugin renders registered SVG path glyphs in WebKit. Only a fixed 256 × 256 alpha mask crosses into the native icon renderer. It draws a macOS tile and packages the resulting icon before signing. **Repair** can add an icon to an older installation without changing its identity. The launcher has a separate build-time icon.
+For a widget, ask the agent to reuse the app’s artwork or draw a distinctive icon in its [installation suggestion](pip-chat.md#suggest-an-app-in-chat). The card previews the artwork. **Install on this Mac** shows the final icon before signing. Installing without artwork, including from the library, uses the app’s initial. Registered plugin apps keep their own glyphs.
+
+WebKit renders the proposed SVG as an image, not as page markup. The Host receives only 256 × 256 pixels: RGBA for artwork or an alpha mask for glyphs. It renders a macOS tile and signs the launcher with that icon.
+
+Editing the widget does not replace the launcher. To change the Dock icon, ask for another suggestion for the same widget, choose **Update icon**, then confirm. Changing the icon disconnects open app windows. Reopen the app to keep working with the same data and bundle identity. **Repair** preserves existing artwork only if its digest matches the installation record.
 
 The store locks its root during each operation. It verifies the parent and its helper, copies the helper, compares the copy against the source, then signs and verifies one staged bundle. The manifest includes the parent ID and path hint, app ID, bundle ID, and manifest version `1`. It contains no Pi endpoint, port, session, or credentials.
 

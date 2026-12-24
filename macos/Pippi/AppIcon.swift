@@ -6,6 +6,16 @@ struct AppIcon {
     let data: Data
     let digest: Data
 
+    private init(data: Data) {
+        self.data = data
+        digest = Data(SHA256.hash(data: data))
+    }
+
+    static func verified(_ data: Data, digest: Data) -> Self? {
+        let icon = Self(data: data)
+        return icon.digest == digest ? icon : nil
+    }
+
     init(top: Int, bottom: Int, draw: (CGContext) -> Void) throws {
         guard let context = CGContext(data: nil, width: 512, height: 512, bitsPerComponent: 8,
                                       bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
@@ -24,8 +34,7 @@ struct AppIcon {
         context.strokePath()
         draw(context)
         guard let image = context.makeImage() else { throw Failure.render }
-        data = try Self.encode(image)
-        digest = Data(SHA256.hash(data: data))
+        self.init(data: try Self.encode(image))
     }
 
     static func color(_ rgb: Int) -> CGColor {
@@ -50,7 +59,23 @@ struct AppIcon {
         }
     }
 
-    private enum Failure: Error { case render, invalidMask }
+    static func artwork(_ rgba: Data) throws -> Self {
+        guard rgba.count == 256 * 256 * 4,
+              stride(from: 3, to: rgba.count, by: 4).contains(where: { rgba[rgba.startIndex + $0] != 0 }),
+              let provider = CGDataProvider(data: rgba as CFData),
+              let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let image = CGImage(width: 256, height: 256, bitsPerComponent: 8, bitsPerPixel: 32,
+                                  bytesPerRow: 256 * 4, space: space,
+                                  bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.last.rawValue),
+                                  provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+        else { throw Failure.invalidArtwork }
+        return try Self(top: 0xffffff, bottom: 0xe5e9f1) { context in
+            context.interpolationQuality = .high
+            context.draw(image, in: CGRect(x: 76, y: 76, width: 360, height: 360))
+        }
+    }
+
+    private enum Failure: Error { case render, invalidMask, invalidArtwork }
 
     private static func encode(_ image: CGImage) throws -> Data {
         func size(_ n: Int) -> Data { withUnsafeBytes(of: UInt32(n).bigEndian) { Data($0) } }

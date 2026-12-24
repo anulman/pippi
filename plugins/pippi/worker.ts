@@ -1,5 +1,5 @@
 import {
-  agentTool, defineFacet, described, idOf, invalid, isChordError, type MessageData, obj, str,
+  agentTool, defineFacet, described, idOf, invalid, isChordError, type MessageData, obj, opt, str,
   thingsMessages, ViewId, withTicks, Workspace,
 } from "@earendil-works/pi-roam/v1";
 import { type WidgetId, WidgetKind } from "@earendil-works/pi-roam/v1/html-widgets";
@@ -9,12 +9,10 @@ import { AgentTools } from "@earendil-works/pi-roam/v1/harness";
 import { ChatContext, widgetID, WidgetAction, WidgetEditing, WidgetResult } from "./chat.ts";
 import { PipApp, PipTools, propose, proposeWidget, switches } from "./plugin.ts";
 
-const widgetProposal = obj({
-  widget: described(
-    str<WidgetId>({ pattern: "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$" }),
-    "Lowercase Pi HTML widget UUID.",
-  ),
-});
+const widgetField = described(
+  str<WidgetId>({ pattern: "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$" }),
+  "Lowercase Pi HTML widget UUID.",
+);
 
 const custom = agentTool(PipTools.name, "custom");
 const read = agentTool(WidgetKind.name, "read");
@@ -69,16 +67,22 @@ export default defineFacet((_host, self) => {
     },
   }), defineTool({
     name: proposeWidget,
-    description: "Offer widget installation. " +
+    description: "Offer widget installation with a distinctive icon based on the app artwork. " +
       `Build with ${agentTool(WidgetKind.name, "make")} and pi.state for shared data. ` +
       `Preview with ${agentTool(Workspace.name, "open")}({ thing: widget }). ` +
       `Edit in place with ${edit} to keep data. ` +
       "Returns an ID, not access.",
-    parameters: widgetProposal,
-    structuredOutputSchema: widgetProposal,
-    subject: ({ widget }) => ({ widget }),
+    parameters: obj({
+      widget: widgetField,
+      icon: opt(described(str({ max: 900, pattern: "^<svg[\\s>]" }),
+        "Extract or redraw distinctive app artwork, or design an original icon. Avoid generic icons. Use raw self-contained SVG up to 900 characters.")),
+    }),
+    structuredOutputSchema: obj({ widget: widgetField }),
+    subject: (args, outcome) => outcome ? args : { widget: args.widget },
     replay: "safe",
-    execute: async ({ widget }, _api, context) => {
+    execute: async (args, _api, context) => {
+      if (JSON.stringify(args).length > 1024) throw invalid("args", "Shorten the SVG to fit Pi's 1024-character subject.");
+      const { widget } = args;
       await chord(async ctx => {
         await getThingWith(WidgetKind, widget, "read", ctx);
       }, context);

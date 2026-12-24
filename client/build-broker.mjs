@@ -47,6 +47,7 @@ await esbuild.build({
     let broker, sdk, widgets;
     window.pippiBroker = Object.freeze({
       hostProtocol,
+      artwork(image) { return broker?.artwork(image); },
       bind(client, person, nextSDK, nextWidgets, sessions, Chat, policies, chatSDK, pluginProtocol) {
         if (pluginProtocol !== hostProtocol || !client || !person || !nextSDK || !nextWidgets ||
             !sessions || !Chat || !chatSDK?.providers || !(policies instanceof Map)) {

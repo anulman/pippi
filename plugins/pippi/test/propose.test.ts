@@ -73,13 +73,18 @@ test("a fresh session can preview and propose its widget, but not another sessio
     const widget = made.text.match(/"widget":"([0-9a-f-]+)"/)?.[1];
     assert.ok(widget);
     const suggest = (args: object) => `return await tools.${widgetTool}(${JSON.stringify(args)})`;
-    const proposal = suggest({ widget });
+    const art = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M1 8l4 4L15 2" stroke="green"/>';
+    const icon = art.padEnd(894) + "</svg>";
+    const proposal = suggest({ widget, icon });
     const answer = await run(session, proposal, ctx);
     assert.equal(answer.isError, false, answer.text);
     assert.ok(answer.text.endsWith(JSON.stringify({ widget })));
     const conversation = await (await session.harness(ctx)).durable.root(ctx);
     const result = (await conversation.context(ctx)).messages.findLast(message => message.role === "toolResult");
-    assert.partialDeepStrictEqual(result?.details, { calls: [{ name: widgetTool, status: "ok", subject: { widget } }] });
+    assert.partialDeepStrictEqual(result?.details, { calls: [{ name: widgetTool, status: "ok", subject: { widget, icon } }] });
+    for (const invalid of ["https://example.org/icon.svg", icon + " ", `<svg>${"\n".repeat(500)}</svg>`]) {
+      assert.equal((await run(session, suggest({ widget, icon: invalid }), ctx)).isError, true);
+    }
 
     const other = await testHarness(server, { plugins }, ctx);
     try {

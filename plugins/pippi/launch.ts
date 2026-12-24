@@ -52,7 +52,7 @@ export function sessionAccess(id: string, sessionKind: string, answer:
 }
 
 export type DeviceAction =
-  | { op: "install" | "repair"; id: string; mask?: string }
+  | { op: "install" | "repair"; id: string; mask?: string; artwork?: string }
   | { op: "open"; id: string; href?: string }
   | { op: "remove" | "inspect"; id: string }
   | { op: "select"; session?: string }
@@ -121,7 +121,7 @@ export interface InstallStore {
   act(id: string, expected: AppAction): Promise<void>;
 }
 
-export function connectDevice(bridge: DeviceBridge, iconMask?: (id: string) => string | null) {
+export function connectDevice(bridge: DeviceBridge, iconMask?: (id: string, title?: string) => string | null) {
   const changes = new EventTarget();
   let current: Snapshot = {};
   let lastCatalog: string | undefined;
@@ -151,7 +151,8 @@ export function connectDevice(bridge: DeviceBridge, iconMask?: (id: string) => s
       ? { busy: request.op, catalog: request.catalog }
       : { catalog: current.catalog, state: current.state, busy: request.op };
     try {
-      const mask = (request.op === "install" || request.op === "repair") && iconMask?.(request.id);
+      const mask = (request.op === "install" || request.op === "repair") && !request.mask && !request.artwork &&
+        iconMask?.(request.id, request.op === "install" ? current.catalog?.apps.find(a => a.id === request.id)?.title : undefined);
       publish(pending);
       const reply = await bridge.postMessage({ version: 1, ...request, ...(mask && { mask }) });
       if (owner !== connection || request.op === "offline") return;

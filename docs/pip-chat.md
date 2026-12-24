@@ -4,7 +4,9 @@ Pip lists registered Pi apps and lets agents suggest them in chat. You choose wh
 
 ## Suggest an app in chat
 
-After creating an app, suggest installation without waiting for a separate request. For a new HTML app, preview it and call `await tools.pippi__host__tools__widget({ widget })`. Use the same widget for later edits.
+After creating an app, suggest installation without waiting for a separate request. For a new HTML app, preview it and call `await tools.pippi__host__tools__widget({ widget, icon })`. Use the same widget for later edits.
+
+For `icon`, extract or redraw distinctive artwork from the app, or design an original icon. Pass raw, self-contained SVG starting with `<svg`, not a URL. Keep it within 900 characters. Pi limits the entire JSON proposal to 1,024 characters, including escapes. The tool returns only `{ widget }`. Artwork requires a matching Pippi Host. Omit `icon` to use a monogram.
 
 For the [Meal Plan example](../examples/meal-plan/), create the first week, then call `await tools.pippi__host__tools__propose({ app: "meal.plan.app" })` to suggest Meal Plan. Use the app ID from its plugin. The tool returns the proposed ID, not a report about any device.
 

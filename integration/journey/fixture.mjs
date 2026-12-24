@@ -29,7 +29,7 @@ const custom = {
   prompt: 'Build a small counter app.',
   code: `const {widget} = await tools.pi__html_widgets__widget__make({name:'Counter',html:'<button>Count</button>'});
     await tools.pi__things__workspace__open({thing: widget});
-    return await tools.pippi__host__tools__widget({widget})`,
+    return await tools.pippi__host__tools__widget({widget, icon:'<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="24" fill="#b64583"/></svg>'})`,
   tools: ['pi__html_widgets__widget__make', 'pi__things__workspace__open', 'pippi__host__tools__widget'],
   answer: 'Synthetic test model: I suggested the new counter.',
 };

@@ -171,6 +171,22 @@ test("a reply from a previous connection cannot restore another person's apps", 
   assert.deepEqual(device.snapshot().state, empty);
 });
 
+test("proposal artwork supersedes a generic glyph and stays out of open requests", async () => {
+  const requests: unknown[] = [];
+  const device = connectDevice({ async postMessage(request) {
+    requests.push(request);
+    return request.op === "sync" ? empty : installed;
+  } }, () => "type glyph");
+  await device.sync(catalog);
+  await device.act({ op: "install", id: "notes", artwork: "illustration" });
+  await device.act({ op: "repair", id: "notes", artwork: "revision" });
+  assert.deepEqual(requests.slice(1), [
+    { version: 1, op: "install", id: "notes", artwork: "illustration" },
+    { version: 1, op: "open", id: "notes" },
+    { version: 1, op: "repair", id: "notes", artwork: "revision" },
+  ]);
+});
+
 test("device confirmation controls installed state, bindings and inspection results", async () => {
   const requests: unknown[] = [];
   const confirmation = Promise.withResolvers<DeviceState>();

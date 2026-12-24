@@ -196,3 +196,20 @@ export async function chat(key, action) {
     if (owner.chat === session) closeChat(owner);
   }
 }
+
+export function artwork(image) {
+  if (!image?.naturalWidth || !image.naturalHeight) return;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const scale = 256 / Math.max(image.naturalWidth, image.naturalHeight);
+  const w = image.naturalWidth * scale, h = image.naturalHeight * scale;
+  try {
+    ctx.drawImage(image, (256 - w) / 2, (256 - h) / 2, w, h);
+    const pixels = ctx.getImageData(0, 0, 256, 256).data;
+    if (pixels.some((v, i) => i % 4 === 3 && v)) return new Uint8Array(pixels.buffer).toBase64();
+  } catch (error) {
+    if (!(error instanceof DOMException)) throw error;
+  }
+}

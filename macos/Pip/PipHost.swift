@@ -16,17 +16,21 @@ final class PipHost: ObservableObject {
     let parent: Bundle
     private var device: DeviceStore?
 
-    private let approve: (String, String, String) -> Bool
+    private let approve: (String, String, String, NSImage?) -> Bool
 
-    init(parent: Bundle, approve: ((String, String, String) -> Bool)? = nil) {
+    init(parent: Bundle, approve: ((String, String, String, NSImage?) -> Bool)? = nil) {
         let name = parent.infoDictionary?["CFBundleName"] as? String ?? "Pippi"
         self.name = name
-        self.approve = approve ?? { action, title, source in
+        self.approve = approve ?? { action, title, source, preview in
             let alert = NSAlert()
+            if let preview { alert.icon = preview }
             switch action {
             case "Install":
                 alert.messageText = "Install \(title) on this Mac?"
                 alert.informativeText = "The app will open in its own window. Its data stays on \(source). Private \(name) and app chats can edit participating apps according to your Pi settings."
+            case "Update Icon":
+                alert.messageText = "Update the icon for \(title)?"
+                alert.informativeText = "Changing the icon replaces the launcher and disconnects its open windows. Your data stays on \(source)."
             case "Remove":
                 alert.messageText = "Remove \(title) from this Mac?"
                 alert.informativeText = "Only the launcher on this Mac will be removed. Data, chats and agent access on \(source) won’t change. To review chat access, open the \(name) apps page."
@@ -316,7 +320,7 @@ final class PipHost: ObservableObject {
         let action: String
         switch request.op {
         case .install: action = "Install"
-        case .repair: action = "Repair"
+        case .repair: action = request.updatesIcon ? "Update Icon" : "Repair"
         case .remove: action = "Remove"
         default: throw DeviceBridge.Failure.denied
         }
@@ -332,19 +336,23 @@ final class PipHost: ObservableObject {
         }
         guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, title.count <= 128,
               title.rangeOfCharacter(from: .controlCharacters) == nil else { throw DeviceBridge.Failure.denied }
-        guard approve(action, title, isRemote ? client.origin.absoluteString : "your local Pi") else { throw DeviceBridge.Failure.cancelled }
+        let preview = try request.icon(for: id) ?? (request.op == .repair ? store.installedIcon(for: id) : nil)
+        let image = try preview.map { icon in
+            guard let image = NSImage(data: icon.data) else { throw DeviceBridge.Failure.denied }
+            return image
+        }
+        guard approve(action, title, isRemote ? client.origin.absoluteString : "your local Pi", image) else {
+            throw DeviceBridge.Failure.cancelled
+        }
         guard page === client, self.catalog?.person == catalog.person else { throw DeviceBridge.Failure.denied }
         if request.op == .remove {
             try store.remove(id)
         } else {
             guard self.catalog?.app(id)?.title == title else { throw DeviceBridge.Failure.denied }
-            let icon = try request.mask.map { encoded in
-                guard encoded.utf8.count == 87384, let mask = Data(base64Encoded: encoded) else { throw DeviceBridge.Failure.denied }
-                return try AppIcon.registered(id: id, mask: mask)
-            }
-            _ = try await Task.detached {
-                try request.op == .install ? store.install(id: id, name: title, icon: icon) : store.repair(id, icon: icon)
+            let outcome = try await Task.detached {
+                try request.op == .install ? store.install(id: id, name: title, icon: preview) : store.repair(id, icon: preview)
             }.value
+            if outcome == .unchanged { return }
         }
         client.installed.close(id)
         router = try store.router()

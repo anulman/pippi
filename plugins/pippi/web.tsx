@@ -32,6 +32,7 @@ declare global {
   interface Window {
     pippiBroker?: {
       readonly hostProtocol?: number;
+      artwork?(image: HTMLImageElement | null): string | undefined;
       bind(...args: [null] | [ReturnType<typeof useHost<sdk.PiRoamPrincipal>>, string, typeof sdk, typeof widgets,
         typeof sessionSDK, typeof ChatService, ReturnType<typeof discoverApps>, typeof chatSDK, typeof hostProtocol]): void;
     };
@@ -65,7 +66,7 @@ const messages = pippiHost.messages({
     install: "Install", open: "Open", repair: "Repair", remove: "Remove", inspect: "Inspect", refresh: "Refresh",
     chat: "Back to chat", library: "Apps on this Mac", active: "Active session", none: "No session",
     unavailable: "Unavailable", waiting: "Waiting for Pi…", working: "Updating…",
-    incompatible: `Incompatible Pippi Host. Install ${product} and the Pippi plugin from the same release, then reconnect.`,
+    useIcon: "Update icon", incompatible: `Incompatible Pippi Host. Install ${product} and the Pippi plugin from the same release, then reconnect.`,
     healthy: "Installation verified", damaged: "Installation needs repair",
     custom: "Edit installed widget apps", widget: "Suggest a widget", preview: "Preview", installed: "Installed",
     propose: "Suggest an app", proposed: "Suggested an app", installHere: "Install on this Mac", openHere: "Open on this Mac",
@@ -77,7 +78,7 @@ const messages = pippiHost.messages({
     install: "Installieren", open: "Öffnen", repair: "Reparieren", remove: "Entfernen", inspect: "Prüfen", refresh: "Aktualisieren",
     chat: "Zurück zum Chat", library: "Apps auf diesem Mac", active: "Aktive Sitzung", none: "Keine Sitzung",
     unavailable: "Nicht verfügbar", waiting: "Warten auf Pi…", working: "Aktualisiere…",
-    incompatible: `Pippi Host ist nicht kompatibel. Installiere ${product} und das Pippi-Plugin aus derselben Version und verbinde dich erneut.`,
+    useIcon: "Symbol ändern", incompatible: `Pippi Host ist nicht kompatibel. Installiere ${product} und das Pippi-Plugin aus derselben Version und verbinde dich erneut.`,
     healthy: "Installation geprüft", damaged: "Installation muss repariert werden",
     custom: "Installierte Widget-Apps bearbeiten", widget: "Widget vorschlagen", preview: "Vorschau", installed: "Installiert",
     propose: "App vorschlagen", proposed: "App vorgeschlagen", installHere: "Auf diesem Mac installieren", openHere: "Auf diesem Mac öffnen",
@@ -86,20 +87,26 @@ const messages = pippiHost.messages({
   },
 });
 
-function iconMask(id: string) {
-  const svg = document.querySelector<SVGSVGElement>(`[data-pippi-icon="${CSS.escape(id)}"] svg`);
-  const box = svg?.viewBox.baseVal;
-  if (!svg || !box?.width || !box.height) return null;
+function iconMask(id: string, title?: string) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 256;
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
-  const scale = 256 / Math.max(box.width, box.height);
-  ctx.translate(128, 128);
-  ctx.scale(scale, scale);
-  ctx.translate(-box.x - box.width / 2, -box.y - box.height / 2);
-  for (const path of svg.querySelectorAll(":scope > path")) {
-    ctx.fill(new Path2D(path.getAttribute("d") ?? ""));
+  if (widgetID(id)) {
+    if (!title?.trim()) return null;
+    ctx.font = "bold 176px system-ui";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText([...title.trim()][0]!.toUpperCase(), 128, 128, 208);
+  } else {
+    const svg = document.querySelector<SVGSVGElement>(`[data-pippi-icon="${CSS.escape(id)}"] svg`);
+    const box = svg?.viewBox.baseVal;
+    if (!svg || !box?.width || !box.height) return null;
+    const scale = 256 / Math.max(box.width, box.height);
+    ctx.translate(128, 128);
+    ctx.scale(scale, scale);
+    ctx.translate(-box.x - box.width / 2, -box.y - box.height / 2);
+    for (const path of svg.querySelectorAll(":scope > path")) ctx.fill(new Path2D(path.getAttribute("d") ?? ""));
   }
   const pixels = ctx.getImageData(0, 0, 256, 256).data;
   let alpha = "";
@@ -336,10 +343,17 @@ function useNewChat(device: Device) {
   return { newChat, create };
 }
 
+function iconSource(icon: unknown) {
+  if (typeof icon !== "string" || icon.length > 900 || !/^<svg[\s>]/.test(icon)) return;
+  const svg = icon.includes("xmlns=") ? icon : icon.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"');
+  return "data:image/svg+xml," + encodeURIComponent(svg.toWellFormed());
+}
+
 function WidgetSuggestion({ call, device }: { call: ItemCall; device?: Device }) {
   const { t } = useMessages(messages);
   const links = useLinks();
   const me = useMe();
+  const [art, setArt] = useState<{ src: string; pixels?: string | undefined }>();
   const widget = call.status === "done" && call.subject?.widget;
   const thing = typeof widget === "string" && widgetID(widgetPrefix + widget);
   const target = thing ? { kind: "thing" as const, workspace: call.session, thing } : undefined;
@@ -349,11 +363,16 @@ function WidgetSuggestion({ call, device }: { call: ItemCall; device?: Device })
       located.row.kind !== WidgetKind.name || !located.row.letIn || me?.kind !== "person") return <small>{t("unavailable")}</small>;
   const id = widgetApp(target.thing);
   const title = located.row.name;
+  const src = iconSource(call.subject?.icon);
+  const pixels = src && art?.src === src ? art.pixels : undefined;
   const app = { id, title, href: new URL(homePath([], id), location.origin).href };
   return <article className={styles.suggestion}>
-    <span data-pippi-icon={id}><CodeIcon /></span><strong>{title}</strong>
+    {src && <img hidden={art?.src === src && !pixels && !!window.pippiBroker?.artwork} key={src} src={src} alt="" width={40} height={40}
+      onError={() => setArt({ src })}
+      onLoad={e => setArt({ src, pixels: window.pippiBroker?.artwork?.(e.currentTarget) })} />}
+    <strong>{title}</strong>
     <a href={links.href(target, { kind: "view", view: WidgetView })}>{t("preview")}</a>
-    {device && <DeviceSuggestion device={device} app={app} person={me.person} session={call.session} />}
+    {device && <DeviceSuggestion artwork={src && src !== art?.src ? null : pixels} device={device} app={app} person={me.person} session={call.session} />}
   </article>;
 }
 
@@ -373,7 +392,7 @@ function AppSuggestion({ call, device }: { call: ItemCall; device?: Device }) {
   </article>;
 }
 
-function DeviceSuggestion({ device, ...suggestion }: Suggestion & { device: Device }) {
+function DeviceSuggestion({ device, artwork, ...suggestion }: Suggestion & { device: Device; artwork?: string | null | undefined }) {
   const { app } = suggestion;
   const { t } = useMessages(messages);
   const snapshot = useSyncExternalStore(device.subscribe, device.snapshot);
@@ -381,13 +400,17 @@ function DeviceSuggestion({ device, ...suggestion }: Suggestion & { device: Devi
   const action = localAction(snapshot, suggestion, location.origin);
   if (!action) return <small>{error ?? t(busy ? "waiting" : "unavailable")}</small>;
   return <>
-    <button type="button" disabled={!!busy} data-app-id={app.id} data-pippi-action={action.op}
+    <button type="button" disabled={!!busy || artwork === null} data-app-id={app.id} data-pippi-action={action.op}
       style={{ color: "white", background: "#2362d4", font: "inherit", border: 0, borderRadius: 8, padding: "6px 12px",
         cursor: busy ? "default" : "pointer", opacity: busy ? .55 : 1 }}
       onClick={event => {
         if (!event.isTrusted || snapshot !== device.snapshot()) return;
-        void device.act(action, app.href);
+        void device.act(artwork && action.op === "install" ? { op: "install", id: app.id, artwork } : action, app.href);
       }}>{t(action.op === "install" ? "installHere" : "openHere")}</button>
+    {action.op === "open" && artwork && <button disabled={!!busy} onClick={event => {
+      if (!event.isTrusted || snapshot !== device.snapshot()) return;
+      void device.act({ op: "repair", id: app.id, artwork });
+    }}>{t("useIcon")}</button>}
     {error && errorId === app.id && <small role="alert">{error}</small>}
   </>;
 }

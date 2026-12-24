@@ -108,7 +108,33 @@ struct DeviceStore {
         return try access { try put(id, name: name, icon: icon, state: &$0) }
     }
 
-    @discardableResult func repair(_ id: String, icon: AppIcon? = nil) throws -> Outcome {
+    func installedIcon(for id: String) throws -> AppIcon? {
+        try access { state in
+            guard state.registry.bundleID(for: id, in: profile) != nil, let leaf = state.leaves[id] else {
+                throw AppShimRegistry.Failure.notInstalled
+            }
+            return try installedIcon(leaf)
+        }
+    }
+
+    private func installedIcon(_ leaf: Leaf) throws -> AppIcon? {
+        guard let expected = leaf.iconDigest, let url = try locate(leaf) else { return nil }
+        return verifiedIcon(at: url, digest: expected)
+    }
+
+    private func verifiedIcon(at url: URL, digest: Data) -> AppIcon? {
+        let file = url.resolvingSymlinksInPath().appendingPathComponent("Contents/Resources/App.icns")
+        let fd = open(file.path, O_RDONLY | O_NOFOLLOW_ANY | O_NONBLOCK | O_CLOEXEC)
+        guard fd >= 0 else { return nil }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        var info = stat()
+        guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
+              info.st_size > 0, info.st_size <= 2_000_000,
+              let data = try? handle.read(upToCount: Int(info.st_size)) else { return nil }
+        return AppIcon.verified(data, digest: digest)
+    }
+
+    @discardableResult func repair(_ id: String, icon: AppIcon?) throws -> Outcome {
         try access { state in
             guard let leaf = state.leaves[id], state.registry.bundleID(for: id, in: profile) != nil else {
                 throw AppShimRegistry.Failure.notInstalled
@@ -333,8 +359,7 @@ struct DeviceStore {
               (try? digest(url.appendingPathComponent("Contents/MacOS/PippiLoader"))) == leaf.signedDigest else {
             return false
         }
-        if let expected = leaf.iconDigest,
-           (try? digest(url.appendingPathComponent("Contents/Resources/App.icns"))) != expected { return false }
+        if let expected = leaf.iconDigest, verifiedIcon(at: url, digest: expected) == nil { return false }
         do { try codesign(["--verify", "--strict", url.path]); return true }
         catch InstallError.signingFailed { return false }
     }

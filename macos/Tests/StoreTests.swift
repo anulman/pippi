@@ -1,4 +1,5 @@
-import Foundation
+import AppKit
+import ImageIO
 
 @main
 struct StoreTests {
@@ -71,11 +72,11 @@ struct StoreTests {
             fatalError("Accepted a replacement loader")
         } catch DeviceStore.Failure.damagedLeaf {}
         try check(owner.router().bundleID(for: id) == bundleID)
-        try check(owner.repair(id) == .repaired)
-        try check(owner.repair(id) == .unchanged)
+        try check(owner.repair(id, icon: owner.installedIcon(for: id)) == .repaired)
+        try check(owner.repair(id, icon: owner.installedIcon(for: id)) == .unchanged)
         try fm.removeItem(at: moved)
         try check(owner.router().bundleID(for: id) == nil)
-        try check(owner.repair(id) == .repaired)
+        try check(owner.repair(id, icon: owner.installedIcon(for: id)) == .repaired)
         try check(owner.router().bundleID(for: id) == bundleID)
         try fm.removeItem(at: owner.bundleURL(for: id))
         try check(owner.install(id: id, name: "Notebook") == .repaired)
@@ -173,7 +174,41 @@ struct StoreTests {
         try Data("damaged".utf8).write(to: file)
         try check(store.repair(id, icon: icon) == .repaired)
         try check(Data(contentsOf: file) == icon.data && store.router().bundleID(for: id) == identity)
-        print("PASS: add and repair signed icons without changing the bundle ID")
+        let color = try checkArtwork()
+        try check(store.repair(id, icon: color) == .updated)
+        try check(store.repair(id, icon: store.installedIcon(for: id)) == .unchanged)
+        try Data("damaged".utf8).write(to: url.appendingPathComponent("Contents/Info.plist"))
+        try check(store.installedIcon(for: id)?.data == color.data)
+        try check(store.repair(id, icon: store.installedIcon(for: id)) == .repaired)
+        try check(Data(contentsOf: file) == color.data && store.router().bundleID(for: id) == identity)
+        try icon.data.write(to: file)
+        try check(store.installedIcon(for: id) == nil)
+        try store.repair(id, icon: store.installedIcon(for: id))
+        try check(!fm.fileExists(atPath: file.path) && plist(url)["CFBundleIconFile"] == nil)
+        print("PASS: repair preserves verified artwork and bundle identity, never substituted icons")
+    }
+
+    static func checkArtwork() throws -> AppIcon {
+        var rgba = Data(repeating: 0, count: 256 * 256 * 4)
+        for i in stride(from: 0, to: rgba.count, by: 4) {
+            rgba[i < rgba.count / 2 ? i : i + 2] = 255
+        }
+        for invalid in [rgba, Data(repeating: 255, count: rgba.count - 1)] {
+            try check((try? AppIcon.artwork(invalid)) == nil)
+        }
+        for i in stride(from: 3, to: rgba.count, by: 4) { rgba[i] = 255 }
+        let icon = try AppIcon.artwork(rgba)
+        guard let source = CGImageSourceCreateWithData(icon.data as CFData, nil),
+              let image = (0..<CGImageSourceGetCount(source)).compactMap({ CGImageSourceCreateImageAtIndex(source, $0, nil) })
+                .max(by: { $0.width < $1.width }) else { fatalError("Unreadable ICNS artwork") }
+        let bitmap = NSBitmapImageRep(cgImage: image)
+        guard let top = bitmap.colorAt(x: bitmap.pixelsWide / 2, y: bitmap.pixelsHigh / 4)?.usingColorSpace(.sRGB),
+              let bottom = bitmap.colorAt(x: bitmap.pixelsWide / 2, y: bitmap.pixelsHigh * 3 / 4)?.usingColorSpace(.sRGB)
+        else { fatalError("Unreadable ICNS artwork") }
+        try check(top.redComponent > 0.9 && top.blueComponent < 0.1)
+        try check(bottom.blueComponent > 0.9 && bottom.redComponent < 0.1)
+        try check(bitmap.colorAt(x: 0, y: 0)?.alphaComponent == 0)
+        return icon
     }
 
     static func interrupt(_ store: DeviceStore, at url: URL, id: String) throws {
